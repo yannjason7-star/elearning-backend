@@ -9,7 +9,12 @@ router.use(authMiddleware, adminMiddleware)
 
 router.post('/signature', (req, res) => {
   const { resourceType } = req.body || {}
-  const folder = resourceType === 'image' ? 'elearning-covers' : 'elearning-videos'
+  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+    return res.status(503).json({ message: 'Service de téléversement non configuré' })
+  }
+
+  const isImage = resourceType === 'image'
+  const folder = isImage ? 'elearning-covers' : 'elearning-videos'
   const timestamp = Math.floor(Date.now() / 1000)
   const paramsToSign = { folder, timestamp }
 
@@ -24,7 +29,7 @@ router.post('/signature', (req, res) => {
     folder,
     cloudName: process.env.CLOUDINARY_CLOUD_NAME,
     apiKey: process.env.CLOUDINARY_API_KEY,
-    resourceType: resourceType === 'image' ? 'image' : 'video'
+    resourceType: isImage ? 'image' : 'video'
   })
 })
 
