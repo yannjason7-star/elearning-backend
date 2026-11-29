@@ -110,8 +110,8 @@ const deleteModule = async (req, res) => {
       try {
         const uploadPath = module.video_url.split('/upload/')[1]
         const publicId = uploadPath
-          .replace(/^v\\d+\\//, '')
-          .replace(/\\.[^/.]+$/, '')
+          .replace(/^v\d+\//, '')
+          .replace(/\.[^/.]+$/, '')
         await cloudinary.uploader.destroy(publicId, { resource_type: 'video' })
       } catch (cloudinaryError) {
         console.error('Cloudinary cleanup failed:', cloudinaryError.message)
