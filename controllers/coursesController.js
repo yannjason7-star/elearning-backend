@@ -1,4 +1,11 @@
 const supabase = require('../db')
+const cloudinary = require('cloudinary').v2
+
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET
+})
 // Créer un cours
 const createCourse = async (req, res) => {
   try {
@@ -91,6 +98,26 @@ const deleteCourse = async (req, res) => {
 const deleteModule = async (req, res) => {
   try {
     const { id } = req.params
+    const { data: module, error: fetchError } = await supabase
+      .from('modules')
+      .select('video_url')
+      .eq('id', id)
+      .single()
+
+    if (fetchError) throw fetchError
+
+    if (module.video_url && module.video_url.startsWith('https://res.cloudinary.com/')) {
+      try {
+        const uploadPath = module.video_url.split('/upload/')[1]
+        const publicId = uploadPath
+          .replace(/^v\\d+\\//, '')
+          .replace(/\\.[^/.]+$/, '')
+        await cloudinary.uploader.destroy(publicId, { resource_type: 'video' })
+      } catch (cloudinaryError) {
+        console.error('Cloudinary cleanup failed:', cloudinaryError.message)
+      }
+    }
+
     const { error } = await supabase.from('modules').delete().eq('id', id)
     if (error) throw error
     res.json({ message: 'Leçon supprimée avec succès' })
