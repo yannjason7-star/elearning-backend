@@ -1,21 +1,4 @@
 const supabase = require('../db')
-const cloudinary = require('cloudinary').v2
-const dotenv = require('dotenv')
-
-dotenv.config()
-
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET
-})
-
-console.log('Cloudinary config:', {
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET ? 'présent' : 'MANQUANT'
-})
-
 // Créer un cours
 const createCourse = async (req, res) => {
   try {
@@ -71,41 +54,21 @@ const getCourseById = async (req, res) => {
 // Uploader une vidéo et créer un module
 const uploadVideo = async (req, res) => {
   try {
-    const { titre, cours_id, ordre } = req.body
-
-    if (!req.file) {
-      return res.status(400).json({ message: 'Aucun fichier reçu' })
+    const { titre, cours_id, ordre, video_url } = req.body
+    if (!titre || !cours_id || !video_url || !video_url.startsWith('https://res.cloudinary.com/')) {
+      return res.status(400).json({ message: 'Données de vidéo invalides' })
     }
-
-    const uploadResult = await new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        {
-          folder: 'elearning-videos',
-          resource_type: 'auto',
-          timeout: 120000,
-          chunk_size: 6000000
-        },
-        (error, result) => {
-          if (error) reject(error)
-          else resolve(result)
-        }
-      )
-      stream.end(req.file.buffer)
-    })
-
-    const video_url = uploadResult.secure_url
 
     const { data, error } = await supabase
       .from('modules')
-      .insert([{ titre, cours_id, video_url, ordre: parseInt(ordre) }])
+      .insert([{ titre, cours_id, video_url, ordre: Number.parseInt(ordre, 10) }])
       .select()
       .single()
 
     if (error) throw error
     res.status(201).json(data)
   } catch (error) {
-    console.error('ERREUR UPLOAD:', error)
-    res.status(500).json({ message: 'Erreur serveur', error: error.message })
+    res.status(500).json({ message: 'Erreur serveur' })
   }
 }
 
@@ -128,40 +91,11 @@ const deleteCourse = async (req, res) => {
 const deleteModule = async (req, res) => {
   try {
     const { id } = req.params
-
-    // Récupérer la leçon pour avoir l'URL de la vidéo
-    const { data: module, error: fetchError } = await supabase
-      .from('modules')
-      .select('*')
-      .eq('id', id)
-      .single()
-
-    if (fetchError) throw fetchError
-
-    // Supprimer la vidéo sur Cloudinary
-    if (module.video_url) {
-      try {
-        const urlParts = module.video_url.split('/')
-        const fileWithExtension = urlParts[urlParts.length - 1]
-        const fileName = fileWithExtension.split('.')[0]
-        const folderName = urlParts[urlParts.length - 2]
-        const publicId = `${folderName}/${fileName}`
-        await cloudinary.uploader.destroy(publicId, { resource_type: 'video' })
-      } catch (cloudErr) {
-        console.log('Erreur suppression Cloudinary:', cloudErr)
-      }
-    }
-
-    // Supprimer la leçon en base de données
-    const { error } = await supabase
-      .from('modules')
-      .delete()
-      .eq('id', id)
-
+    const { error } = await supabase.from('modules').delete().eq('id', id)
     if (error) throw error
     res.json({ message: 'Leçon supprimée avec succès' })
   } catch (error) {
-    res.status(500).json({ message: 'Erreur serveur', error: error.message })
+    res.status(500).json({ message: 'Erreur serveur' })
   }
 }
 
@@ -379,26 +313,10 @@ const unenrollCourse = async (req, res) => {
 const uploadCoverImage = async (req, res) => {
   try {
     const { id } = req.params
-
-    if (!req.file) {
-      return res.status(400).json({ message: 'Aucun fichier reçu' })
+    const { image_url } = req.body
+    if (!image_url || !image_url.startsWith('https://res.cloudinary.com/')) {
+      return res.status(400).json({ message: 'URL d’image invalide' })
     }
-
-    const uploadResult = await new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        {
-          folder: 'elearning-covers',
-          resource_type: 'image'
-        },
-        (error, result) => {
-          if (error) reject(error)
-          else resolve(result)
-        }
-      )
-      stream.end(req.file.buffer)
-    })
-
-    const image_url = uploadResult.secure_url
 
     const { data, error } = await supabase
       .from('courses')
@@ -410,7 +328,7 @@ const uploadCoverImage = async (req, res) => {
     if (error) throw error
     res.json(data)
   } catch (error) {
-    res.status(500).json({ message: 'Erreur serveur', error: error.message })
+    res.status(500).json({ message: 'Erreur serveur' })
   }
 }
 module.exports = { createCourse, getCourses, getCourseById, uploadVideo, deleteCourse, deleteModule, enrollCourse, getEnrollments, updateProgress, getProgress, getCourseStats, updateCourse, updateModule, unenrollCourse, uploadCoverImage }
