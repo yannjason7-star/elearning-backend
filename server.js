@@ -22,14 +22,22 @@ app.use('/api/auth', authRoutes)
 app.use('/api/courses', coursesRoutes)
 
 const authMiddleware = require('./middleware/auth')
+const adminMiddleware = require('./middleware/admin')
 const { getAllProgress } = require('./controllers/authController')
-app.get('/api/admin/progression', authMiddleware, getAllProgress)
+app.get('/api/admin/progression', authMiddleware, adminMiddleware, getAllProgress)
+
+const uploadRoutes = require('./routes/uploads')
+app.use('/api/uploads', uploadRoutes)
 
 app.get('/', (req, res) => {
   res.json({ message: 'Serveur ELearnPro fonctionne !' })
 })
 
-const PORT = process.env.PORT || 5000
-app.listen(PORT, () => {
-  console.log(`Serveur démarré sur le port ${PORT}`)
-})
+module.exports = app
+
+if (require.main === module) {
+  const PORT = process.env.PORT || 5000
+  app.listen(PORT, () => {
+    console.log(`Serveur démarré sur le port ${PORT}`)
+  })
+}
